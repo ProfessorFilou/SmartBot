@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ProfessorFilou's Bot</title>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getDatabase, ref, onValue, set, push, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDOp2sOdzZBXcN4znGTd6jqfJXkm9j739o",
+      authDomain: "professorfilou-bot.firebaseapp.com",
+      databaseURL: "https://professorfilou-bot-default-rtdb.firebaseio.com",
+      projectId: "professorfilou-bot",
+      storageBucket: "professorfilou-bot.firebasestorage.app",
+      messagingSenderId: "945819293412",
+      appId: "1:945819293412:web:56268c9a39fa935a877ef1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    let currentUser = null;
+    let myConnectionRef = null;
+
+    let myName = `Gast_${Math.floor(Math.random() * 9000) + 1000}`;
+    let myAvatar = "melon.png";
+
+    signInAnonymously(auth).catch(err => console.error("Anon Fehler:", err));
+
+    onAuthStateChanged(auth, user => {
+      if (user) currentUser = user;
+    });
+
+    const connectedRef   = ref(db, ".info/connected");
+    const connectionsRef = ref(db, "connections");
+
+    onValue(connectedRef, snap => {
+      if (snap.val() === true && currentUser) {
+        myConnectionRef = push(connectionsRef);
+        onDisconnect(myConnectionRef).remove();
+        set(myConnectionRef, {
+          uid: currentUser.uid,
+          name: myName,
+          avatar: myAvatar,
+          connectedAt: serverTimestamp()
+        });
+      }
+    });
+
+    onValue(connectionsRef, snap => {
+      const container = document.getElementById("online-users");
+      container.innerHTML = "";
+      snap.forEach(child => {
+        const data = child.val();
+        if (!data?.name || !data?.avatar) return;
+        const div = document.createElement("div");
+        div.className = "online-user";
+        const img = document.createElement("img");
+        img.src = data.avatar;
+        img.alt = data.name;
+        const name = document.createElement("span");
+        name.textContent = data.name;
+        div.appendChild(img);
+        div.appendChild(name);
+        container.appendChild(div);
+      });
+    });
+
+    // Modal Steuerung
+    document.addEventListener('DOMContentLoaded', () => {
+      const contactBtn = document.getElementById('contact-btn');
+      const modal = document.getElementById('contact-modal');
+      const closeBtn = document.querySelector('.close-modal');
+
+      if (contactBtn) contactBtn.onclick = () => modal.style.display = 'flex';
+      if (closeBtn) closeBtn.onclick = () => modal.style.display = 'none';
+      window.onclick = e => { if (e.target === modal) modal.style.display = 'none'; };
+    });
+  </script>
+
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --chat-bg: #0d0d0f;
+      --user: #f5f5f7;
+      --user-text: #0d1117;
+      --bot: rgba(22, 22, 28, 0.85);
+      --text: #e9ecef;
+      --text-dim: #9aa0a8;
+      --border: #26262e;
+      --panel: rgba(18, 18, 24, 0.92);
+      --send-bg: #ffffff;
+      --send-text: #0d1117;
+      --send-hover: #e0e0e0;
+      --accent: #44ff88;
+      --glow-color1: rgba(255, 0, 0, 0.55);
+      --glow-color2: rgba(0, 255, 0, 0.55);
+      --glow-color3: rgba(0, 0, 255, 0.55);
+      --glow-color4: rgba(255, 165, 0, 0.55);
+      --glow-color5: rgba(255, 255, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(1000px 500px at 80% -10%, rgba(80, 60, 255, 0.10), transparent 60%),
+        radial-gradient(ellipse at bottom, #0a001f 0%, #000 100%);
+      z-index: -2;
+      pointer-events: none;
+    }
+
+    .stars { position: fixed; inset: 0; background: transparent; z-index: -1; pointer-events: none; }
+    .star  { position: absolute; background: white; border-radius: 50%; opacity: 0.6; animation: twinkle 6s infinite alternate, drift 120s linear infinite; }
+
+    @keyframes twinkle { 0% { opacity: 0.3 } 100% { opacity: 0.9 } }
+    @keyframes drift    { 0% { transform: translateX(-10vw) translateY(-10vh) } 100% { transform: translateX(110vw) translateY(110vh) } }
+
+    header {
+      background: rgba(13,17,23,0.85);
+      backdrop-filter: blur(10px);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #222;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-text { flex: 1; min-width: 0; }
+    h1 { margin: 0; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
+
+    #live-info { font-size: 0.9rem; color: #aaa; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+    #header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    #online-users {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      max-width: 180px;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+
+    .online-user {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 40px;
+      text-align: center;
+    }
+
+    .online-user img {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid #333;
+    }
+
+    .online-user span {
+      font-size: 0.68rem;
+      color: #aaa;
+      margin-top: 2px;
+      max-width: 44px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #chat {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .message {
+      max-width: 86%;
+      padding: 13px 18px;
+      border-radius: 20px;
+      line-height: 1.6;
+      font-size: 1.02rem;
+      word-wrap: break-word;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .user {
+      background: linear-gradient(135deg, #ffffff, #e8e8ee);
+      align-self: flex-end;
+      color: var(--user-text);
+      border-bottom-right-radius: 6px;
+      animation: from-right 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bot {
+      background: var(--bot);
+      align-self: flex-start;
+      color: var(--text);
+      border: 1px solid #2c2c36;
+      border-bottom-left-radius: 6px;
+      animation: from-left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes from-right {
+      from { opacity: 0; transform: translateX(40px) scale(0.96); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    @keyframes from-left {
+      from { opacity: 0; transform: translateX(-40px) scale(0.96); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* Rainbow-Glow an den Bot-Nachrichten */
+    .bot::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(transparent, var(--glow-color1), var(--glow-color2), var(--glow-color3), var(--glow-color4), var(--glow-color5), transparent);
+      filter: blur(28px);
+      opacity: 0.45;
+      animation: glow-rotate 12s linear infinite;
+      transform-origin: center;
+      z-index: -1;
+    }
+
+    @keyframes glow-rotate { 0% { transform: rotate(0deg) } 100% { transform: rotate(360deg) } }
+
+    .message strong { color: #7dffb0; }
+    .message small { color: var(--text-dim); }
+
+    #input-area {
+      position: sticky;
+      bottom: 0;
+      padding: 14px 16px 18px;
+      background: linear-gradient(transparent, var(--bg) 30%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    #input-area .inner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    #input {
+      flex: 1 1 220px;
+      min-width: 180px;
+      padding: 16px 26px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #16161c;
+      color: white;
+      outline: none;
+      font-size: 1.02rem;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+
+    #input:focus {
+      border-color: #555;
+      background: #1b1b22;
+      box-shadow: 0 0 0 4px rgba(255,255,255,0.06), 0 8px 30px rgba(0,0,0,0.5);
+    }
+
+    #send {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+      background: #ffffff;
+      color: #0d1117;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+    }
+
+    #send:hover {
+      transform: translateY(-3px) scale(1.06);
+      box-shadow: 0 8px 28px rgba(255,255,255,0.22), 0 0 22px rgba(140,120,255,0.3);
+    }
+    #send:active { transform: scale(0.88); }
+
+    #contact-btn {
+      padding: 0 20px;
+      height: 48px;
+      background: #16161c;
+      color: #e0e0e0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    #contact-btn:hover {
+      background: #222229;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+
+    footer {
+      text-align: center;
+      padding: 18px 0;
+      color: #666;
+      font-size: 0.85rem;
+      border-top: 1px solid #1e1e1e;
+      margin-top: auto;
+    }
+
+    /* Rainbow Ladeanimation */
+    .typing {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      align-self: flex-start;
+      position: relative;
+      width: 84px;
+      height: 84px;
+    }
+
+    .loader-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid transparent;
+      border-top-color: #ff5555;
+      border-right-color: #44ff88;
+      border-bottom-color: #5599ff;
+      z-index: 2;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loader-glow {
+      position: absolute;
+      inset: -18%;
+      background: conic-gradient(transparent, var(--glow-color1), var(--glow-color2), var(--glow-color3), var(--glow-color4), var(--glow-color5), transparent);
+      filter: blur(18px);
+      opacity: 0.8;
+      animation: glow-rotate 6s linear infinite;
+      border-radius: 50%;
+    }
+
+    /* Kontakt Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-content {
+      background: rgba(20,20,25,0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid #333;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 460px;
+      position: relative;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.7);
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      font-size: 32px;
+      color: #888;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .close-modal:hover { color: #ff5555; }
+
+    .modal-content h2 {
+      margin: 0 0 20px;
+      text-align: center;
+      color: #ccc;
+    }
+
+    .modal-content input,
+    .modal-content textarea {
+      width: 100%;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background: #181818;
+      border: 1px solid #444;
+      border-radius: 10px;
+      color: white;
+      font-size: 1rem;
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal-content textarea { min-height: 110px; }
+
+    .modal-content button[type="submit"] {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), #0c6);
+      color: #000;
+      border: none;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 1.05rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .modal-content button[type="submit"]:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(68,255,136,0.5);
+    }
+
+    ::-webkit-scrollbar { width: 9px; }
+    ::-webkit-scrollbar-thumb { background: #2c2c36; border-radius: 6px; }
+
+    @media (max-width: 480px) {
+      header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+      #header-right { width: 100%; justify-content: flex-end; }
+      #online-users { max-width: 140px; }
+      .online-user img { width: 24px; height: 24px; }
+      .online-user span { font-size: 0.65rem; }
+      #input-area .inner { flex-direction: column; align-items: stretch; }
+      #input { width: 100%; }
+      #send { width: 48px; align-self: flex-end; }
+    }
+
+    @media (max-width: 360px) {
+      h1 { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<header>
+  <div class="header-text">
+    <h1>ProfessorFilou's Bot</h1>
+    <div id="live-info"><span id="weather-icon">⛅</span></div>
+  </div>
+
+  <div id="header-right">
+    <div id="online-users"></div>
+  </div>
+</header>
+
+<div id="chat"></div>
+
+<div id="input-area">
+  <div class="inner">
+    <input id="input" placeholder="Frag mich etwas … oder rechne 5+3*2" autocomplete="off"/>
+    <button id="send" title="Senden" aria-label="Senden">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+    <button id="contact-btn">Kontakt</button>
+  </div>
+</div>
+
+<!-- Kontakt Modal -->
+<div id="contact-modal" class="modal">
+  <div class="modal-content">
+    <span class="close-modal">×</span>
+    <h2>Kontakt</h2>
+    <form action="https://formspree.io/f/xjgeywev" method="POST">
+      <input type="text"     name="name"    placeholder="Dein Name" required>
+      <input type="email"    name="email"   placeholder="Deine E-Mail" required>
+      <textarea name="message" placeholder="Deine Nachricht" rows="5" required></textarea>
+      <input type="hidden"   name="_subject" value="Neue Nachricht vom ProfessorFilou Bot">
+      <button type="submit">Absenden</button>
+    </form>
+  </div>
+</div>
+
+<footer>
+  © ProfessorFilou
+</footer>
+
+<script>
+// ─── Sterne-Hintergrund ───
+function createStars() {
+  const starsContainer = document.getElementById('stars');
+  for (let i = 0; i < 120; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    const size = Math.random() * 2 + 0.5;
+    star.style.width = star.style.height = size + 'px';
+    star.style.left = Math.random() * 100 + 'vw';
+    star.style.top = Math.random() * 100 + 'vh';
+    star.style.animationDelay = Math.random() * 6 + 's';
+    star.style.animationDuration = (Math.random() * 80 + 80) + 's';
+    starsContainer.appendChild(star);
+  }
+}
+createStars();
+
+// ─── Wetter ───
+async function updateTimeAndWeather() {
+  try {
+    const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=48.1351&longitude=11.5820&current_weather=true');
+    const data = await res.json();
+    const code = data.current_weather.weathercode;
+    const temp = Math.round(data.current_weather.temperature);
+    let icon = '⛅';
+    if (code <= 3) icon = '☀️';
+    else if (code <= 12) icon = '☁️';
+    else if (code <= 49) icon = '🌧️';
+    else if (code <= 67) icon = '🌨️';
+    else if (code <= 99) icon = '⛈️';
+    document.getElementById('weather-icon').textContent = `${icon} ${temp}°C`;
+  } catch {
+    document.getElementById('weather-icon').textContent = '⛅';
+  }
+}
+setInterval(updateTimeAndWeather, 10 * 60 * 1000);
+updateTimeAndWeather();
+
+// ─── Chat ───
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+
+const memory = { name: null, history: [] };
+
+function escapeHTML(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function addMessage(content, isUser = false) {
+  const div = document.createElement('div');
+  div.className = `message ${isUser ? 'user' : 'bot'}`;
+  div.innerHTML = content;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function showTyping() {
+  const t = document.createElement('div');
+  t.className = 'typing';
+  t.innerHTML = `
+    <div class="loader-glow"></div>
+    <div class="loader-ring"></div>
+  `;
+  t.id = 'typing';
+  chat.appendChild(t);
+  chat.scrollTop = chat.scrollHeight;
+  return t;
+}
+
+async function streamText(el, text, speed = 14) {
+  el.innerHTML = '';
+  const words = text.split(' ');
+  for (let w of words) {
+    el.innerHTML += w + ' ';
+    chat.scrollTop = chat.scrollHeight;
+    await new Promise(r => setTimeout(r, speed + Math.random() * 20));
+  }
+}
+
+// ─── Rechner ───
+function calculate(expr) {
+  try {
+    let cleaned = expr
+      .replace(/\s+/g, '')
+      .replace(/,/g, '.')
+      .replace(/:/g, '/')
+      .replace(/x/gi, '*');
+    if (!/^[0-9+\-*/^().sqrt]+$/.test(cleaned)) return null;
+    cleaned = cleaned.replace(/\^/g, '**').replace(/sqrt\(/g, 'Math.sqrt(');
+    const result = eval(cleaned);
+    return isNaN(result) || !isFinite(result) ? null : result;
+  } catch {
+    return null;
+  }
+}
+
+// ─── Wikipedia (deutsch + englisch, mit Kurzinfo) ───
+async function getWikiSummary(query, lang = 'de') {
+  try {
+    let searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&utf8=&format=json&origin=*`;
+    let res = await fetch(searchUrl);
+    let data = await res.json();
+    if (!data.query?.search?.length) return null;
+    const title = data.query.search[0].title;
+    const pageUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|pageimages&exintro&explaintext&exsentences=5&piprop=thumbnail&pithumbsize=200&format=json&titles=${encodeURIComponent(title)}&origin=*`;
+    res = await fetch(pageUrl);
+    data = await res.json();
+    const pages = data.query.pages;
+    const pageId = Object.keys(pages)[0];
+    if (pageId === '-1') return null;
+    const extract = pages[pageId].extract;
+    if (!extract || extract.trim().length < 20 || extract.includes('steht für')) return null;
+    const cleanExtract = extract.split('\n')[0].trim();
+    const thumb = pages[pageId].thumbnail?.source;
+    const img = thumb ? `<img src="${thumb}" alt="" style="float:right;margin:0 0 8px 12px;border-radius:10px;max-width:110px;">` : '';
+    const link = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+    const langTag = lang === 'de' ? 'Wikipedia' : 'Wikipedia (EN)';
+    return `${img}<strong>${title}</strong><br><br>${cleanExtract}<br><br><small>Quelle: <a href="${link}" target="_blank" rel="noopener" style="color:#7dffb0;">${langTag}</a></small>`;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ─── Der schlaue Teil: Regel-Verstand mit Gedächtnis ───
+const jokes = [
+  "Warum können Geister so schlecht lügen? Weil man durch sie hindurchsieht. 👻",
+  "Treffen sich zwei Protokolle im Internet. Sagt das eine: „HTTP mich nicht an!“",
+  "Was macht ein Clown im Büro? Faxen. 🤡",
+  "Warum haben Bienen so klebrige Haare? Weil sie Honigkämme benutzen. 🐝",
+  "Was sagt ein Informatiker, wenn er ein Kind bekommt? „Endlich ein neues Release!“"
+];
+
+function normalize(s) {
+  return s.toLowerCase().replace(/[!?.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function localAnswer(q) {
+  const t = normalize(q);
+
+  // Namen merken
+  const nm = q.match(/ich hei(?:ß|ss)e ([A-ZÄÖÜa-zäöüß]+)|mein name ist ([A-ZÄÖÜa-zäöüß]+)/);
+  if (nm) {
+    memory.name = (nm[1] || nm[2])[0].toUpperCase() + (nm[1] || nm[2]).slice(1);
+    return `Freut mich, <strong>${memory.name}</strong>! 😊 Schön, dich kennenzulernen. Frag mich alles, ich suche dir Antworten aus dem Netz zusammen.`;
+  }
+  if (/wie hei(ß|ss)t du|dein name/.test(t))
+    return "Ich bin der <strong>ProfessorFilou-Bot</strong>! Und du? Schreib einfach „Ich heiße …“.";
+  if (/wie hei(ß|ss)e ich|wer bin ich/.test(t))
+    return memory.name
+      ? `Du heißt <strong>${memory.name}</strong>, erinnere ich mich richtig? 😉`
+      : "Das hast du mir noch nicht verraten! Wie heißt du?";
+
+  const has = (...ws) => ws.some(w => t.includes(w));
+
+  if (has("hallo", "hi ", "hey", "moin", "guten tag", "guten morgen", "guten abend"))
+    return (memory.name ? `Hallo ${memory.name}! ` : "Hey! ") + "Schön, dass du da bist. Stell mir eine Frage, ich suche sie dir aus dem Internet zusammen – oder gib mir eine Rechenaufgabe!";
+  if (/wie geht/.test(t))
+    return "Mir geht es glänzend, danke der Nachfrage! ⚡ Und dir? Erzähl mir, was dich beschäftigt.";
+  if (has("danke", "thx", "dankeschön"))
+    return (memory.name ? `Gern, ${memory.name}` : "Gern geschehen") + "! 😊 Frag mich einfach weiter.";
+  if (has("tschüss", "bye", "ciao", "bis bald"))
+    return "Bis bald" + (memory.name ? `, ${memory.name}` : "") + "! 👋 Es war ein Vergnügen.";
+
+  if (has("uhrzeit", "wie spät")) {
+    const d = new Date();
+    return `Es ist gerade <strong>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr</strong>.`;
+  }
+  if (has("datum", "welcher tag")) {
+    const d = new Date();
+    return `Heute ist <strong>${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong>.`;
+  }
+  if (has("witz", "lustig", "joke"))
+    return "Okay, hier kommt einer: <br><br>" + jokes[Math.floor(Math.random() * jokes.length)];
+  if (has("münze", "muenze", "kopf oder zahl"))
+    return "Ich werfe eine Münze … es ist <strong>" + (Math.random() < .5 ? "Kopf" : "Zahl") + "</strong>! 🪙";
+  if (has("würfel", "wuerfel"))
+    return "Ich würfle … eine <strong>" + (1 + Math.floor(Math.random() * 6)) + "</strong>! 🎲";
+
+  if (has("wetter"))
+    return "Oben im Header siehst du das aktuelle Wetter mit Temperatur! 🌤️ Sag mir ein Land oder eine Stadt, und ich suche dir Infos dazu aus Wikipedia.";
+  if (has("was kannst du", "hilfe", "features"))
+    return "Ich kann richtig viel! 🚀 <br><br>• <strong>Wissen</strong>: Frag mich nach Personen, Orten, Tieren, Geschichte – ich suche es auf Wikipedia.<br>• <strong>Mathe</strong>: z. B. <em>5+3*2</em>, <em>144 sqrt(2)</em>, <em>2^10</em><br>• <strong>Spaß</strong>: Witze, Münzwurf, Würfeln<br>• <strong>Alltag</strong>: Uhrzeit, Datum, Wetter (im Header)<br>• Und ich merke mich deinen Namen!";
+  if (/^(ja|jep|okay|ok)$/.test(t))
+    return "Super! Dann leg los – was möchtest du wissen?";
+  if (/^(nein|nope|n(ö|oe))$/.test(t))
+    return "Alles gut. Worüber möchtest du reden? Ich bin für alles zu haben!";
+  if (/^(nichts|keine ahnung|wei(ß|ss) nicht)$/.test(t))
+    return "Kein Problem! Soll ich dir einen Witz erzählen, etwas rechnen oder kann ich etwas für dich nachschlagen?";
+
+  // Alles andere → Wikipedia (handleSend versucht eine echte Antwort zu finden)
+  return null;
+}
+
+// Frage-Aufräumen: "Was ist X?", "Wer ist X?", "Erklär mir X" → X
+function cleanQuery(q) {
+  return q
+    .replace(/^(erklär( mir)?( bitte| kurz| mal)?|zeig( mir)?|such( mal)?|kannst du mir (etwas )?(über|zu)|ich möchte wissen|weißt du)\s+/i, '')
+    .replace(/^(was|wer) (ist|sind|war|waren|heißt|bedeutet)\s+(ein|eine|einen|der|die|das|den|dem)?\s*/i, '')
+    .replace(/^(wo|wann|warum|wieso|weshalb|wie) (ist|liegt|entstand|fand|war|wurde|funktioniert|funktionieren)\s*/i, '')
+    .replace(/^(warum|wieso|weshalb)\s+/i, '')
+    .replace(/\s+(in deutschland|auf der welt)?[?.!]+\s*$/i, '')
+    .replace(/[?.!]+\s*$/, '')
+    .trim();
+}
+
+async function handleSend() {
+  let q = input.value.trim();
+  if (!q) return;
+  addMessage(escapeHTML(q), true);
+  input.value = '';
+  memory.history.push(q);
+
+  let answer = '';
+  const calcRegex = /^[\d+\-*/x:.()^sqrt ]+$/i;
+  const lc = q.toLowerCase();
+
+  // 1) Mathe
+  if (calcRegex.test(q) || lc.startsWith('rechne ')) {
+    const expr = q.replace(/^rechne\s+/i, '').trim();
+    const result = calculate(expr);
+    answer = result !== null
+      ? `Das Ergebnis ist:<br><strong>${result}</strong>`
+      : 'Konnte nicht rechnen. Beispiel: 5+3*2 &nbsp;|&nbsp; 144 sqrt(2) &nbsp;|&nbsp; 3:8 &nbsp;|&nbsp; 2^10';
+  } else {
+    // 2) Schlauer Regel-Verstand
+    const local = localAnswer(q);
+
+    if (local !== null) {
+      const typing = showTyping();
+      await new Promise(r => setTimeout(r, 700 + Math.random() * 700));
+      typing.remove();
+      answer = local;
+    } else {
+      // 3) Echte Antwort suchen: aufgeräumt → Original → Englisch
+      const typing = showTyping();
+      const clean = cleanQuery(q);
+      await new Promise(r => setTimeout(r, 900 + Math.random() * 1000));
+      let wiki = await getWikiSummary(clean || q);
+      if (!wiki && clean && clean.toLowerCase() !== q.toLowerCase()) wiki = await getWikiSummary(q);
+      if (!wiki) wiki = await getWikiSummary(clean || q, 'en');
+      typing.remove();
+      const fallbacks = [
+        `Zu <strong>„${escapeHTML(q)}“</strong> habe ich leider nichts gefunden. 😕 Versuch es mit anderen Stichworten – oder frag mich nach einer Person, einem Ort oder einem Thema wie „Was ist Photosynthese?“`,
+        `Hmm, dazu habe ich nichts Verlässliches gefunden. 🤔 Formulier es anders – z. B. „Wer war Einstein?“ oder „Was ist Bitcoin?“`
+      ];
+      answer = wiki || fallbacks[Math.floor(Math.random() * fallbacks.length)];
+    }
+  }
+
+  const msg = addMessage('', false);
+  await streamText(msg, answer);
+}
+
+sendBtn.addEventListener('click', handleSend);
+input.addEventListener('keypress', e => {
+  if (e.key === 'Enter') handleSend();
+});
+
+addMessage('Hey! Ich bin dein ProfessorFilou-Bot. 🤖 Frag mich einfach Sachen, dann such ich im Internet danach. Ich kann auch rechnen (z. B. 5+3*2), Witze erzählen, die Uhrzeit sagen und mir deinen Namen merken!', false);
+</script>
+
+</body>
+</html>
